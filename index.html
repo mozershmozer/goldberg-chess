@@ -47,7 +47,7 @@ h2{font:600 15px Outfit,system-ui,sans-serif;margin:16px 0 6px;color:var(--mute)
 .promo button{font-size:28px;width:56px;height:56px;padding:0}
 .key{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;font-size:13px;color:var(--mute);margin-top:8px}
 .key i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px}
-.k-mv{background:rgb(70,190,120)}.k-cap{background:rgb(226,60,50)}.k-hint{background:rgb(70,140,255)}
+.k-last{background:rgb(245,196,64)}.k-mv{background:rgb(70,190,120)}.k-cap{background:rgb(226,60,50)}.k-hint{background:rgb(70,140,255)}
 .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,20,16,.55);padding:12px}
 .warnbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;max-width:min(92%,420px);display:block!important}
 .warnbox b{display:block;font:700 18px Outfit,system-ui,sans-serif;margin-bottom:6px}.warnbox p{color:var(--mute);margin:0 0 12px}
@@ -125,7 +125,7 @@ legend{font-weight:600;margin-bottom:6px;padding:0}
   <div class="stage" id="stage"><canvas id="cv"></canvas><div class="hover" id="hover"></div>
    <div class="promo" id="promo" hidden><div id="promoBtns"></div></div>
    <div class="overlay" id="warn" hidden><div class="warnbox" role="alertdialog" aria-labelledby="warnT"><b id="warnT">Careful: that move looks like a mistake</b><p id="warnP"></p><div class="row"><button id="warnBack" class="pri">Choose another move</button><button id="warnGo">Play it anyway</button></div></div></div></div>
-  <div class="key"><span><i class="k-mv"></i>Can move there</span><span><i class="k-cap"></i>Can capture there</span><span><i class="k-hint"></i>Hint</span></div>
+  <div class="key"><span><i class="k-mv"></i>Can move there</span><span><i class="k-cap"></i>Can capture there</span><span><i class="k-last"></i>Last move</span><span><i class="k-hint"></i>Hint</span></div>
   <div class="views"><button id="vW">White’s view</button><button id="vB">Black’s view</button><button id="vE">Side view</button></div>
  </div>
  <div class="panel">
@@ -133,7 +133,7 @@ legend{font-weight:600;margin-bottom:6px;padding:0}
   <div class="info" id="info">Tap a piece.</div>
   <div class="row"><button id="hint">Hint</button><button id="explore" aria-pressed="false">Explore pieces</button><button id="undo">Undo</button><button id="reset" class="pri">New game</button><button id="toFb">Give feedback</button></div>
   <div class="opt"><label for="oWarn">Warn me before a blunder</label><select id="oWarn"><option value="1">On</option><option value="0">Off</option></select></div>
-  <div class="opt"><label for="oAI">Opponent</label><select id="oAI"><option value="0">Another person, same screen</option><option value="b">Computer plays Black</option><option value="w">Computer plays White</option></select></div>
+  <div class="opt"><label for="oAI">Opponent</label><select id="oAI"><option value="b">Computer plays Black</option><option value="w">Computer plays White</option><option value="0">Another person, same screen</option></select></div>
   <div class="opt"><label for="oLvl">Computer strength</label><select id="oLvl"><option value="1">Beginner</option><option value="2">Casual</option><option value="3">Club</option><option value="4">Strong</option><option value="5">Strongest (5 s a move)</option></select></div>
   <div class="info" id="aiNote" hidden>The computer plays the standard rules only. Start a new game to play it.</div>
   <div class="opt"><label for="oTurn">Turn globe to the side to move</label><select id="oTurn"><option value="0">Off</option><option value="1">On</option></select></div>
@@ -202,7 +202,7 @@ for(let r=1;r<=8;r++)ringCells(r).forEach((c,i)=>NAME[c]='abcdefghijklmno'[i]+r)
 const anti=c=>P.findIndex(p=>p.every((v,i)=>Math.abs(v+P[c][i])<1e-6));
 
 // ---------- rules ----------
-let opts={pawn:'diag',halt:'1',loops:'0',face:'1',sanct:'1',dq:'1',bare:'1',warn:'1',turn:'0',ai:'0',lvl:'2'},covMode='',COV=null;
+let opts={pawn:'diag',halt:'1',loops:'0',face:'1',sanct:'1',dq:'1',bare:'1',warn:'1',turn:'0',ai:'b',lvl:'2'} /* default: you play White, the computer plays Black */,covMode='',COV=null;
 let RL,MINOR=new Set(),LOOPS=[];
 function rules(){
   const ix=(c,x)=>nb[c].indexOf(x);
@@ -297,8 +297,13 @@ let Q=VIEWS.w.slice(),anim=null;
 function slerp(a,b,t){let d=a.reduce((s,v,i)=>s+v*b[i],0);if(d<0){b=b.map(x=>-x);d=-d;}
   if(d>.9995)return qn(a.map((v,i)=>v+(b[i]-v)*t));const th=Math.acos(d),s=Math.sin(th);return a.map((v,i)=>(Math.sin((1-t)*th)*v+Math.sin(t*th)*b[i])/s);}
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-function goView(k){if(reduced){Q=VIEWS[k].slice();draw();return;}anim={a:Q.slice(),b:VIEWS[k],t0:performance.now()};requestAnimationFrame(tick);}
-function tick(now){if(!anim)return;const t=Math.min(1,(now-anim.t0)/650),e=t<.5?2*t*t:1-(-2*t+2)**2/2;Q=slerp(anim.a,anim.b,e);draw();if(t<1)requestAnimationFrame(tick);else anim=null;}
+function goView(k){turnTo(VIEWS[k]);}
+function turnTo(b,done,ms=650){if(reduced){Q=b.slice();draw();if(done)done();return;}anim={a:Q.slice(),b,t0:performance.now(),ms,done};requestAnimationFrame(tick);}
+function tick(now){if(!anim)return;const t=Math.min(1,(now-anim.t0)/anim.ms),e=t<.5?2*t*t:1-(-2*t+2)**2/2;Q=slerp(anim.a,anim.b,e);draw();if(t<1)requestAnimationFrame(tick);else{const d=anim.done;anim=null;if(d)d();}}
+// the smallest turn of the globe that brings point v to the middle of the view
+function viewToward(v){const s=rot(qmat(Q),v),z=[0,0,1],d=Math.max(-1,Math.min(1,s[2]));if(d>.9999)return Q.slice();
+  let ax=cross(s,z);const l=Math.hypot(...ax)||1;ax=ax.map(x=>x/l);
+  for(const sg of [1,-1]){const q=qn(qmul(qax(ax,sg*Math.acos(d)),Q));if(rot(qmat(q),v)[2]>.999)return q;}return Q.slice();}
 
 // ---------- render ----------
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -334,6 +339,9 @@ function draw(){
       ctx.fillText(cv0.v[c]==null?'–':cv0.v[c],f.x,f.y);continue;}
     let ov=null;
     if(last&&(c===last.from||c===last.to))ov='rgba(255,196,80,.38)';
+    const lm=hist.length?hist[hist.length-1]:null;
+    if(lm&&(c===lm.from||c===lm.to))ov='rgba(245,196,64,.55)';
+    if(aiShow&&(c===aiShow.from||c===aiShow.to))ov='rgba(245,196,64,.75)';
     if(tset.has(c))ov=pos[c]?'rgba(226,60,50,.6)':'rgba(70,190,120,.55)';
     if(hint&&(c===hint.from||c===hint.to))ov='rgba(70,140,255,.6)';
     if(reply&&(c===reply.from||c===reply.to))ov='rgba(226,60,50,.45)';
@@ -343,7 +351,7 @@ function draw(){
     if(ov){ctx.fillStyle=ov;ctx.fill();}
   }
   drawLines(M,chkK);
-  for(const [m,col] of [[hint,'#4a8cff'],[reply,'#e23c32']]){if(!m)continue;const a=proj.find(f=>f.c===m.from),b=proj.find(f=>f.c===m.to);if(!a||!b)continue;
+  for(const [m,col] of [[hint,'#4a8cff'],[reply,'#e23c32'],[aiShow,'#f5c440']]){if(!m)continue;const a=proj.find(f=>f.c===m.from),b=proj.find(f=>f.c===m.to);if(!a||!b)continue;
     const ang=Math.atan2(b.y-a.y,b.x-a.x),h=R*.05;ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=Math.max(3,R*.014);ctx.lineCap='round';
     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x-Math.cos(ang)*h*.8,b.y-Math.sin(ang)*h*.8);ctx.stroke();
     ctx.beginPath();ctx.moveTo(b.x,b.y);ctx.lineTo(b.x-h*Math.cos(ang-.45),b.y-h*Math.sin(ang-.45));ctx.lineTo(b.x-h*Math.cos(ang+.45),b.y-h*Math.sin(ang+.45));ctx.closePath();ctx.fill();}
@@ -467,7 +475,7 @@ async function aiFallback(){ // no workers here: run the engine on the page itse
 }
 function aiBoard(ps=pos){const v={P:1,N:2,R:5,Q:6,K:7},b=new Int8Array(N);
   ps.forEach((p,c)=>{if(!p)return;const t=p.t==='B'?(MINOR.has(c)?3:4):v[p.t];b[c]=p.s==='w'?t:-t;});return b;}
-function aiCancel(){aiTok++;aiBusy=false;}
+function aiCancel(){aiTok++;aiBusy=false;aiShow=null;}
 function maybeAI(){
   if(opts.ai==='0'||opts.ai!==turn||over||aiBusy||!stdRules()||exploring||checking)return;
   aiStart();aiBusy=true;const tok=++aiTok,L=LEVELS[opts.lvl]||LEVELS['2'];ui();
@@ -486,9 +494,16 @@ function aiDone(r){
     if(r.mv<0||!pos[from]||pos[from].s!==turn||!legal(pos,from).includes(to)){ // should not happen; keep the game going
       const all=[];pos.forEach((p,c)=>{if(p&&p.s===turn)for(const t of legal(pos,c))all.push([c,t]);});if(!all.length){ui();return;}
       [from,to]=all[(Math.random()*all.length)|0];}
-    doMove(isPromo(pos[from],to)?{from,to,promo:'Q'}:{from,to});
+    const m=isPromo(pos[from],to)?{from,to,promo:'Q'}:{from,to},tok=r.tok;
+    aiBusy=true;aiShow={from,to};
+    const play=()=>{if(tok!==aiTok)return;aiShow=null;aiBusy=false;doMove(m);};
+    const hold=()=>{if(tok!==aiTok)return;draw();setTimeout(play,reduced?900:700);};
+    const M=qmat(Q),vis=c=>rot(M,P[c])[2]>.55;
+    if(vis(from)&&vis(to))hold();
+    else{const mid=P[from].map((x,i)=>x+P[to][i]),l=Math.hypot(...mid)||1;turnTo(viewToward(mid.map(x=>x/l)),hold,700);}
   },wait);
 }
+let aiShow=null; // the computer's chosen move, shown before it is played
 function doMove(m){hint=null;reply=null;hist.push(m);replay();save();ui();draw();if(opts.turn==='1'&&!over&&!(opts.ai===turn))goView(turn);maybeAI();}
 function click(c){
   if(covMode)return;
@@ -524,7 +539,19 @@ const toP=cp=>cp>=MATE-1000?1:cp<=-MATE+1000?0:cp>=20000?.75:cp<=-20000?.25:1/(1
 const pct=p=>Math.round(100*p)+'%';
 const humanTurn=()=>!over&&opts.ai!==turn&&stdRules()&&!exploring;
 let base=null; // engine's view of the current position, computed once per position
-function baseEval(){const key=hist.length+':'+turn;if(!base||base.key!==key)base={key,p:engineAsk(pos,turn,900)};return base.p;}
+// Both the best move and the player's move are judged the same way: by searching the position after the move,
+// from the opponent's side, for the same time. (Comparing a search before the move with one after it made the
+// engine's own best move look like a blunder whenever the second search saw further.)
+function endValue(ps,side){ // the mover's score if `side`, now to move, has no game left; else null
+  if(opts.bare==='1'&&!ps.some(x=>x&&x.s===side&&x.t!=='K')&&ps.some(x=>x&&x.s!==side&&x.t!=='K'))return .75;
+  if(!anyLegal(ps,side))return inCheck(ps,side)?1:.5;return null;}
+async function afterValue(ps,m,side){const after=apply(ps,m),them=opp(side),e=endValue(after,them);
+  if(e!==null)return {p:e,reply:null};const a=await engineAsk(after,them,900);return {p:1-toP(a.score),reply:a.from>=0?{from:a.from,to:a.to}:null};}
+function baseEval(){const key=hist.length+':'+turn;
+  if(!base||base.key!==key){const ps=pos,side=turn;
+    base={key,p:engineAsk(ps,side,900).then(async r=>{if(r.from<0)return {...r,pAfter:toP(r.score)};
+      const m={from:r.from,to:r.to};if(isPromo(ps[r.from],r.to))m.promo='Q';const v=await afterValue(ps,m,side);return {...r,pAfter:v.p};})};}
+  return base.p;}
 const describe=(ps,m)=>{const p=ps[m.from],q=ps[m.to];return `${pname(p,m.from)} ${NAME[m.from]} ${q?'takes '+pname(q,m.to).toLowerCase()+' on':'to'} ${NAME[m.to]}`;};
 let hint=null,reply=null,exploring=false,checking=false;
 document.getElementById('hint').onclick=async()=>{
@@ -534,21 +561,23 @@ document.getElementById('hint').onclick=async()=>{
   if(r.from<0){$('info').textContent='No moves to suggest.';return;}
   hint={from:r.from,to:r.to};reply=null;sel=-1;targets=[];draw();
   $('info').innerHTML='';const d=document.createElement('div');d.className='explain';
-  d.textContent=`Hint: ${describe(pos,hint)}. With good play from here, your chances are about ${pct(toP(r.score))}.`;$('info').appendChild(d);
+  d.textContent=`Hint: ${describe(pos,hint)}. With good play from here, your chances are about ${pct(r.pAfter)}.`;$('info').appendChild(d);
 };
 async function tryMove(m){ // the blunder warning sits between choosing a move and playing it
   if(opts.warn!=='1'||!humanTurn()){doMove(m);return;}
   const after=apply(pos,m),them=opp(turn);
-  const ends=!anyLegal(after,them)||(opts.bare==='1'&&!after.some(x=>x&&x.s===them&&x.t!=='K'));
-  if(ends){doMove(m);return;}
+  if(endValue(after,them)!==null){doMove(m);return;}   // the move ends the game
   checking=true;const key=hist.length;$('info').textContent='Checking your move…';
-  const [b,a]=await Promise.all([baseEval(),engineAsk(after,them,900)]);checking=false;
+  const b=await baseEval();
+  if(hist.length!==key){checking=false;return;}
+  if(b.from===m.from&&b.to===m.to){checking=false;doMove(m);return;}   // the engine's own choice is never a blunder
+  const v=await afterValue(pos,m,turn);checking=false;
   if(hist.length!==key){return;}
-  const pBest=toP(b.score),pMove=1-toP(a.score);
+  const pBest=b.pAfter,pMove=v.p;
   if(pBest-pMove<.15){doMove(m);return;}
-  reply=a.from>=0?{from:a.from,to:a.to}:null;hint=null;
-  const best=b.from>=0&&!(b.from===m.from&&b.to===m.to)?` A better try: ${describe(pos,b)} (about ${pct(pBest)}).`:'';
-  $('warnP').textContent=`After ${describe(pos,m)}, your chances drop to about ${pct(pMove)}.`+(reply?` Their best reply would be ${describe(after,reply)}.`:'')+best;
+  reply=v.reply;hint=null;
+  const best=b.from>=0?` A better move: ${describe(pos,b)} (about ${pct(pBest)}).`:'';
+  $('warnP').textContent=`If you play ${describe(pos,m)}, your chances drop to about ${pct(pMove)}, because your opponent can answer with ${reply?describe(after,reply):'a strong reply'} (shown in red).`+best;
   $('warn').hidden=false;pendingMove=m;sel=-1;targets=[];ui();draw();$('warnBack').focus();
 }
 let pendingMove=null;
