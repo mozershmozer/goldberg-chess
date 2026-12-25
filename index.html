@@ -680,7 +680,7 @@ start({});
 
 // ---------- feedback ----------
 // Paste your Google Form's link here (Send, then the link icon). Leave it empty to hide the feedback section.
-const FEEDBACK_URL='';
+const FEEDBACK_URL='https://forms.gle/oNw7ds7rpmhsWSxX8';
 if(FEEDBACK_URL){$('feedback').hidden=false;$('fbOpen').href=FEEDBACK_URL;}else $('toFb').hidden=true;
 $('toFb').onclick=()=>$('feedback').scrollIntoView({behavior:reduced?'auto':'smooth'});
 function gameText(){let t=`Goldberg Chess game, ${new Date().toLocaleDateString()}${over?' ('+$('status').textContent+')':''}\n`;
